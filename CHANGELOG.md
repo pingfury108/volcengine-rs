@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- HTTP speech synthesis for Doubao TTS 1.0, 2.0, ICL 2.0 and TTS 3.0, with streaming events and complete audio results.
+- Voice clone registration and status queries for 2.0/3.0, and legacy V1 registration upgrade.
+- `volc speech` CLI with versioned options, binary stdout and atomic audio/subtitle file output.
+- Offline unit and local HTTP integration tests, plus speech SDK/CLI documentation.
+
+### Fixed
+
+- Parse CLI help/version before loading credentials and load credentials per service.
+- Propagate OCR CLI failures instead of returning success after a failed request.
+- Update the README request example to match the Rust crate name and string body API.
+- Send explicit format-specific sample rate and bit rate defaults, verified against live TTS 2.0/3.0 APIs.
+- Parse legacy permission errors nested under the response header, retaining error codes and request IDs.
+
 ## [0.1.2](https://github.com/AllenDang/volcengine-rs/compare/v0.1.1...v0.1.2) - 2025-02-20
 
 ### Other

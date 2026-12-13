@@ -1,6 +1,12 @@
 # volcengine-rs
 
-[火山引擎](https://www.volcengine.com) Rust语言SDK，实现了HTTP请求签名，可用于调用火山引擎API
+[火山引擎](https://www.volcengine.com) Rust SDK，提供通用 HTTP 请求签名、视觉服务，以及豆包语音 HTTP 合成与声音复刻。附带 `volc` 命令行工具。
+
+- 视觉服务：通用 OCR、文生图。
+- 语音合成：TTS 1.0、2.0、ICL 2.0、TTS 3.0；流式事件与完整音频结果。
+- 声音复刻：2.0/3.0 注册、状态查询，以及旧 V1 音色注册升级。
+
+语音接口使用独立的 `VOLC_SPEECH_API_KEY`，不使用视觉服务的 AK/SK。详见 [语音 SDK 与 CLI 使用指南](docs/speech.md)。
 
 ## Usage
 
@@ -53,7 +59,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "return_url":true,
     });
 
-    let result = volcengine-rs::send_request::<Text2Img>(
+    let result = volcengine_rs::send_request::<Text2Img>(
         access_key,
         secret_key,
         endpoint,
@@ -62,7 +68,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         method,
         content_type,
         query_params,
-        payload,
+        payload.to_string(),
     )
     .await?;
 
@@ -70,9 +76,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "code:{} message:{} images:{:?}",
         result.code,
         result.message,
-        result.data.unwrap().image_urls
+        result.data.map(|data| data.image_urls).unwrap_or_default()
     );
 
     Ok(())
 }
 ```
+
+## CLI
+
+```bash
+cargo build --bin volc
+cargo run --bin volc -- --help
+
+# 设置 VOLC_SPEECH_API_KEY 后合成；音色需要账号授权
+cargo run --bin volc -- speech tts \
+  --model tts-3.0 \
+  --voice multi_female_tuanzi_v3_uranus_bigtts \
+  --text "你好，欢迎使用语音合成。" \
+  --output speech.mp3
+```
+
+## Tests
+
+```bash
+cargo test --locked
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+```
+
+默认测试只使用本地模拟 HTTP 服务，不调用付费接口或读取真实语音凭据。另有显式启用的真实 SDK 测试，运行方式和联调结果见 [语音使用指南](docs/speech.md)。

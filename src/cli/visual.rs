@@ -1,9 +1,7 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use clap::{Args, Subcommand};
-use log::error;
 use std::fs;
-use std::process;
 use volcengine_rs::services::visual::{OcrNormalRequest, VisualClient};
 
 #[derive(Args, Debug)]
@@ -41,13 +39,7 @@ pub async fn handle(
 
             // Create the request based on whether a file or URL is provided
             let request = if let Some(file_path) = args.image_file {
-                let file_bytes = match fs::read(&file_path) {
-                    Ok(bytes) => bytes,
-                    Err(e) => {
-                        error!("Failed to read image file at '{}': {}", file_path, e);
-                        process::exit(1);
-                    }
-                };
+                let file_bytes = fs::read(&file_path)?;
                 let base64_string = STANDARD.encode(file_bytes);
                 OcrNormalRequest {
                     image_base64: Some(base64_string),
@@ -61,18 +53,9 @@ pub async fn handle(
                 }
             };
 
-            println!("Sending OCR request...");
-            let result = client.ocr_normal(request).await;
-
-            match result {
-                Ok(response) => {
-                    println!("Request successful!");
-                    println!("{:#?}", response);
-                }
-                Err(e) => {
-                    println!("Request failed: {}", e);
-                }
-            }
+            eprintln!("Sending OCR request...");
+            let response = client.ocr_normal(request).await?;
+            println!("{:#?}", response);
         }
     }
     Ok(())
