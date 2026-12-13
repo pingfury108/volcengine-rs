@@ -76,6 +76,12 @@ pub enum SpeechError {
         message: String,
         metadata: ResponseMetadata,
     },
+    #[error("speech WebSocket error ({metadata}): {source}")]
+    WebSocket {
+        #[source]
+        source: Box<tokio_tungstenite::tungstenite::Error>,
+        metadata: ResponseMetadata,
+    },
     #[error("{0}")]
     Api(Box<ApiError>),
 }
@@ -98,7 +104,9 @@ impl SpeechError {
     pub fn metadata(&self) -> Option<&ResponseMetadata> {
         match self {
             Self::InvalidRequest(_) => None,
-            Self::Transport { metadata, .. } | Self::Protocol { metadata, .. } => Some(metadata),
+            Self::Transport { metadata, .. }
+            | Self::Protocol { metadata, .. }
+            | Self::WebSocket { metadata, .. } => Some(metadata),
             Self::Api(error) => Some(&error.metadata),
         }
     }

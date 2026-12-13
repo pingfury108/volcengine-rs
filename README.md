@@ -3,7 +3,7 @@
 [火山引擎](https://www.volcengine.com) Rust SDK，提供通用 HTTP 请求签名、视觉服务，以及豆包语音 HTTP 合成与声音复刻。附带 `volc` 命令行工具。
 
 - 视觉服务：通用 OCR、文生图。
-- 语音合成：TTS 1.0、2.0、ICL 2.0、TTS 3.0；流式事件与完整音频结果。
+- 语音合成：TTS 1.0、2.0、ICL 2.0、TTS 3.0；HTTP 流式事件与完整音频结果、WebSocket 增量输入和多批次会话。
 - 声音复刻：2.0/3.0 注册、状态查询，以及旧 V1 音色注册升级。
 
 语音接口使用独立的 `VOLC_SPEECH_API_KEY`，不使用视觉服务的 AK/SK。详见 [语音 SDK 与 CLI 使用指南](docs/speech.md)。
@@ -95,7 +95,15 @@ cargo run --bin volc -- speech tts \
   --voice multi_female_tuanzi_v3_uranus_bigtts \
   --text "你好，欢迎使用语音合成。" \
   --output speech.mp3
+
+# WebSocket：按行增量输入，EOF 结束输入
+printf '你好。\n欢迎使用。\n' | cargo run --bin volc -- speech stream \
+  --model tts-3.0 \
+  --voice multi_female_tuanzi_v3_uranus_bigtts \
+  --stdin --output speech.mp3 --force
 ```
+
+`speech tts` 使用 HTTP；`speech stream` 使用 WebSocket。多批次、取消和高级参数的用法见 [语音 SDK 与 CLI 使用指南](docs/speech.md)。
 
 ## Tests
 

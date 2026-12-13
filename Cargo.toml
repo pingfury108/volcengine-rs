@@ -32,7 +32,9 @@ env_logger = "0.11.3"
 base64 = "0.22.1"
 serde_urlencoded = "0.7.0"
 bytes = "1.10.0"
-futures-util = "0.3.31"
+futures-util = { version = "0.3.31", features = ["sink"] }
 thiserror = "1.0.69"
 uuid = { version = "=1.12.1", features = ["v4"] }
 tempfile = "=3.17.1"
+tokio-tungstenite = { version = "=0.26.2", features = ["native-tls"] }
+flate2 = "1.0"

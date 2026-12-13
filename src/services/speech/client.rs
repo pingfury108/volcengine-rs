@@ -123,7 +123,7 @@ impl TtsClient {
 
 pub(crate) struct SpeechTransport {
     http: Client,
-    api_key: HeaderValue,
+    pub(crate) api_key: HeaderValue,
     pub(crate) config: SpeechConfig,
     pub(crate) legacy_base: Url,
     pub(crate) seed3_base: Url,
@@ -163,7 +163,7 @@ impl SpeechTransport {
         })
     }
 
-    fn synthesis_url(&self, voice_id: &str) -> Result<Url, SpeechError> {
+    pub(crate) fn synthesis_url(&self, voice_id: &str) -> Result<Url, SpeechError> {
         let mut url = self.seed3_base.clone();
         url.path_segments_mut()
             .map_err(|_| SpeechError::InvalidRequest("invalid TTS 3.0 endpoint".into()))?

@@ -15,12 +15,14 @@ use volcengine_rs::services::speech::{
     TtsRequest, VoiceCloneClient, VoiceCloneRequest, VoiceStatus,
 };
 
+mod websocket;
+
 type CliResult<T> = Result<T, Box<dyn Error>>;
 const MAX_TEXT_BYTES: usize = 1024 * 1024;
 
 #[derive(Args, Debug)]
 pub struct SpeechCommand {
-    /// Total HTTP request timeout, including streaming, in seconds
+    /// HTTP total request timeout / WebSocket idle and control timeout, in seconds
     #[arg(long, global = true, default_value_t = 120)]
     timeout_secs: u64,
     #[command(subcommand)]
@@ -31,6 +33,8 @@ pub struct SpeechCommand {
 enum SpeechSubcommand {
     /// Synthesize with tts-1.0, tts-2.0, icl-2.0 or tts-3.0 (HTTP streaming)
     Tts(Box<TtsArgs>),
+    /// Bidirectional WebSocket synthesis with incremental stdin/file input
+    Stream(Box<websocket::StreamArgs>),
     /// Register/query clone voices, or migrate a legacy V1 registration
     Clone(CloneCommand),
 }
@@ -51,15 +55,33 @@ struct TextInputArgs {
 
 #[derive(Args, Debug)]
 struct TtsArgs {
-    #[arg(long)]
-    model: TtsModel,
-    #[arg(long)]
-    voice: String,
+    #[command(flatten)]
+    parameters: TtsParameters,
     #[command(flatten)]
     input: TextInputArgs,
     /// Audio file path, or '-' for binary stdout
     #[arg(long)]
     output: PathBuf,
+}
+
+impl std::ops::Deref for TtsArgs {
+    type Target = TtsParameters;
+    fn deref(&self) -> &Self::Target {
+        &self.parameters
+    }
+}
+impl std::ops::DerefMut for TtsArgs {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.parameters
+    }
+}
+
+#[derive(Args, Debug)]
+struct TtsParameters {
+    #[arg(long)]
+    model: TtsModel,
+    #[arg(long)]
+    voice: String,
     #[arg(long)]
     format: Option<AudioFormat>,
     #[arg(long)]
@@ -175,6 +197,9 @@ pub async fn handle(command: SpeechCommand, api_key: &str) -> CliResult<()> {
         SpeechSubcommand::Tts(args) => {
             synthesize(*args, TtsClient::with_config(api_key, config)?).await
         }
+        SpeechSubcommand::Stream(args) => {
+            websocket::run(*args, TtsClient::with_config(api_key, config)?).await
+        }
         SpeechSubcommand::Clone(command) => {
             handle_clone(command, VoiceCloneClient::with_config(api_key, config)?).await
         }
@@ -225,7 +250,10 @@ fn load_input(args: &TextInputArgs) -> CliResult<TtsInput> {
 }
 
 fn build_request(args: &TtsArgs) -> CliResult<TtsRequest> {
-    let input = load_input(&args.input)?;
+    build_request_with_input(&args.parameters, load_input(&args.input)?)
+}
+
+fn build_request_with_input(args: &TtsParameters, input: TtsInput) -> CliResult<TtsRequest> {
     let request = if args.model == TtsModel::Tts3 {
         if args.speech_rate.is_some() || args.loudness_rate.is_some() || args.return_usage {
             return Err("TTS 3.0 does not accept --speech-rate, --loudness-rate or --return-usage; use --speed/--volume".into());

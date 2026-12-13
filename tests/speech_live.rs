@@ -1,6 +1,63 @@
 //! Opt-in, billable smoke tests. Never run as part of the default test suite.
 
-use volcengine_rs::services::speech::{LegacyTtsRequest, Tts3Request, TtsClient, TtsRequest};
+use volcengine_rs::services::speech::{
+    LegacyTtsRequest, SpeechError, Tts3Request, TtsClient, TtsModel, TtsRequest, WsEvent, WsRequest,
+};
+
+#[tokio::test]
+#[ignore = "Requires an authorized API key and incurs small WebSocket synthesis charges"]
+async fn sdk_websocket_models_and_batches() {
+    let mut cases = vec![
+        (TtsModel::Tts2, "zh_female_vv_uranus_bigtts".to_owned()),
+        (
+            TtsModel::Tts3,
+            "multi_female_tuanzi_v3_uranus_bigtts".to_owned(),
+        ),
+    ];
+    if let Ok(voice) = std::env::var("VOLC_SPEAKER_ID") {
+        cases.push((TtsModel::Icl2, voice));
+    }
+    for (model, voice) in cases {
+        let (sender, mut events) = client()
+            .open_session(WsRequest::new(model, voice))
+            .await
+            .unwrap()
+            .split();
+        let send = async move {
+            sender.send_text("你好。").await?;
+            sender.flush().await?;
+            sender.send_text("欢迎。").await?;
+            sender.finish_input().await?;
+            Ok::<(), SpeechError>(())
+        };
+        let receive = async move {
+            let mut audio = std::collections::BTreeMap::<u32, Vec<u8>>::new();
+            let mut finished = false;
+            while let Some(event) = events.next_event().await {
+                match event? {
+                    WsEvent::Audio { data, batch } => {
+                        audio.entry(batch).or_default().extend_from_slice(&data)
+                    }
+                    WsEvent::Finished => finished = true,
+                    _ => {}
+                }
+            }
+            assert!(finished);
+            Ok::<_, SpeechError>(audio)
+        };
+        let (_, audio) = tokio::try_join!(send, receive).unwrap();
+        assert_eq!(audio.len(), 2);
+        std::fs::create_dir_all("target/live-smoke").unwrap();
+        for (batch, bytes) in audio {
+            assert!(!bytes.is_empty());
+            std::fs::write(
+                format!("target/live-smoke/sdk-ws-{model}-{batch}.mp3"),
+                bytes,
+            )
+            .unwrap();
+        }
+    }
+}
 
 fn client() -> TtsClient {
     let key = std::env::var("VOLC_SPEECH_API_KEY")
